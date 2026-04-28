@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>打印系统后台管理(MVP版)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { padding: 20px; font-family: Arial, sans-serif; }
+    h1 { margin-bottom: 20px; color: #333; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background-color: #f5f5f5; font-weight: bold; }
+    tr:hover { background-color: #fafafa; }
+    .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; margin-right: 8px; font-size: 14px; }
+    .btn-download { background-color: #07c160; color: white; }
+    .btn-update { background-color: #1989fa; color: white; }
+    .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+    .status-0 { background-color: #fff0f0; color: #ff4d4f; }
+    .status-1 { background-color: #fff7e6; color: #fa8c16; }
+    .status-2 { background-color: #f6ffed; color: #52c41a; }
+  </style>
+</head>
+<body>
+  <h1>打印订单管理</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>订单ID</th>
+        <th>文件名</th>
+        <th>打印参数</th>
+        <th>价格</th>
+        <th>状态</th>
+        <th>下单时间</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody id="orderList">
+      <tr><td colspan="7">加载中...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    // 加载订单列表
+    async function loadOrders() {
+      const res = await fetch('/api/orders');
+      const data = await res.json();
+      if (data.code !== 0) {
+        alert('加载订单失败');
+        return;
+      }
+      const list = data.data;
+      const tbody = document.getElementById('orderList');
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7">暂无订单</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(item => `
+        <tr>
+          <td>${item.id}</td>
+          <td>${item.file_name}</td>
+          <td>${item.param_text}</td>
+          <td>¥${item.price.toFixed(2)}</td>
+          <td><span class="status-badge status-${item.status}">${item.status_text}</span></td>
+          <td>${item.create_time_text}</td>
+          <td>
+            <button class="btn btn-download" onclick="downloadFile(${item.id})">导出文件</button>
+            ${item.status < 2 ? `<button class="btn btn-update" onclick="updateStatus(${item.id}, ${item.status + 1})">标记为${item.status ===0 ? '打印中' : '已完成'}</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // 下载文件
+    function downloadFile(orderId) {
+      window.location.href = `/api/download/${orderId}`;
+    }
+
+    // 更新订单状态
+    async function updateStatus(orderId, newStatus) {
+      const res = await fetch('/api/order/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId, status: newStatus })
+      });
+      const data = await res.json();
+      if (data.code ===0) {
+        alert('更新成功');
+        loadOrders();
+      } else {
+        alert('更新失败');
+      }
+    }
+
+    // 初始化
+    loadOrders();
+    // 每30秒自动刷新订单
+    setInterval(loadOrders, 30000);
+  </script>
+</body>
+</html>
